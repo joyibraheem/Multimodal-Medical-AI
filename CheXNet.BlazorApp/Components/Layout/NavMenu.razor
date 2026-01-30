@@ -1,0 +1,58 @@
+<div class="top-row ps-4 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold fs-4 d-flex align-items-center" href="">
+            <div class="bg-primary rounded-3 p-1 me-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                <i class="bi bi-activity text-white fs-6"></i>
+            </div>
+            <span>MedAI <span class="text-primary">Pro</span></span>
+        </a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column mt-4 px-2">
+        <div class="nav-item px-2 mb-2">
+            <NavLink class="nav-link rounded-4 py-3" href="" Match="NavLinkMatch.All">
+                <i class="bi bi-shield-plus-fill me-3"></i> Analysis Lab
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-2 mb-2">
+            <NavLink class="nav-link rounded-4 py-3" href="chat">
+                <i class="bi bi-chat-dots-fill me-3"></i> AI Assistant
+            </NavLink>
+        </div>
+
+        <div class="mt-5 px-4 mb-2 small text-muted text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">
+            Resources
+        </div>
+
+        <div class="nav-item px-2 mb-2">
+            <NavLink class="nav-link rounded-4 py-3" href="https://github.com/arnoweng/CheXNet" target="_blank">
+                <i class="bi bi-github me-3"></i> Repository
+            </NavLink>
+        </div>
+    </nav>
+</div>
+
+<style>
+    .nav-link {
+        color: rgba(255,255,255,0.7) !important;
+        transition: all 0.2s ease;
+    }
+    .nav-link:hover {
+        background: rgba(255,255,255,0.05) !important;
+        color: #fff !important;
+    }
+    .nav-link.active {
+        background: var(--sidebar-active) !important;
+        color: #fff !important;
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    }
+    .nav-link i { font-size: 1.1rem; }
+    
+    .navbar-brand { font-size: 1.25rem; letter-spacing: -0.5px; }
+</style>
+

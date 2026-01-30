@@ -1,0 +1,264 @@
+@page "/"
+@rendermode InteractiveServer
+
+@using CheXNet.BlazorApp.Models
+@inject CheXNet.BlazorApp.Services.CheXNetApiClient Api
+@inject CheXNet.BlazorApp.Services.CheXNetStateService StateService
+@inject NavigationManager Navigation
+
+<PageTitle>MedAI Pro - Diagnostic Analysis</PageTitle>
+
+<div class="container py-4">
+    <div class="mb-5 d-flex align-items-center justify-content-between">
+        <div>
+            <h1 class="display-6 fw-bold mb-2">Diagnostic Analysis Lab</h1>
+            <div class="text-secondary">
+                Next-generation thoracic disease classification fueled by CheXNet and MedicalAI models.
+            </div>
+        </div>
+        <div class="bg-white p-3 rounded-4 shadow-sm border d-none d-md-block">
+            <div class="d-flex align-items-center">
+                <div class="bg-success rounded-circle me-2" style="width: 10px; height: 10px;"></div>
+                <small class="text-muted fw-bold">Live Inference Active</small>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @_error
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Configuration & Upload -->
+        <div class="col-lg-4">
+            <div class="glass-card shadow-lg h-100 p-4">
+                <h5 class="mb-4">1) Configuration</h5>
+                
+                <div class="mb-4">
+                    <label class="form-label small fw-bold text-uppercase text-secondary">Target Model</label>
+                    <div class="d-flex flex-column gap-2 mt-2">
+                        <label class="model-select-btn p-3 rounded-4 border @(_selectedModels == "CheXNet" ? "active" : "")">
+                            <input type="radio" name="modelSelect" value="CheXNet" checked="@(_selectedModels == "CheXNet")" @onchange="OnModelSelectionChanged" class="d-none" />
+                            <div class="fw-bold">CheXNet</div>
+                            <small class="opacity-75">Standard DenseNet-121</small>
+                        </label>
+                        <label class="model-select-btn p-3 rounded-4 border @(_selectedModels == "MedicalAI" ? "active" : "")">
+                            <input type="radio" name="modelSelect" value="MedicalAI" checked="@(_selectedModels == "MedicalAI")" @onchange="OnModelSelectionChanged" class="d-none" />
+                            <div class="fw-bold">MedicalAI</div>
+                            <small class="opacity-75">Graduation Project Optimized</small>
+                        </label>
+                        <label class="model-select-btn p-3 rounded-4 border @(_selectedModels == "Both" ? "active" : "")">
+                            <input type="radio" name="modelSelect" value="Both" checked="@(_selectedModels == "Both")" @onchange="OnModelSelectionChanged" class="d-none" />
+                            <div class="fw-bold">Dual Evaluation</div>
+                            <small class="opacity-75">Comparative Analysis</small>
+                        </label>
+                    </div>
+                </div>
+
+                <h5 class="mb-3 mt-5">2) Image Source</h5>
+                <label class="upload-area p-4 rounded-5 border-2 border-dashed text-center d-block mb-4" for="fileInput">
+                    <i class="bi bi-cloud-arrow-up fs-2 text-primary mb-2"></i>
+                    <p class="small text-muted mb-0">Click or drag X-Ray image here</p>
+                    <InputFile id="fileInput" OnChange="OnFileSelected" accept="image/png,image/jpeg" class="d-none" />
+                </label>
+
+                @if (_imageBytes is not null)
+                {
+                    <div class="preview-container ratio ratio-1x1 rounded-5 overflow-hidden shadow-sm border mb-4">
+                        <img src="@_imageDataUrl" alt="X-ray preview" />
+                    </div>
+                }
+
+                <button class="btn btn-primary btn-lg w-100 py-3 rounded-4 fw-bold shadow-lg"
+                        disabled="@(!_hasImage || _isBusy)"
+                        @onclick="AnalyzeAsync">
+                    @if (_isBusy)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                        <span>Processing...</span>
+                    }
+                    else
+                    {
+                        <span>Start Analysis</span>
+                    }
+                </button>
+            </div>
+        </div>
+
+        <!-- Diagnostic Output -->
+        <div class="col-lg-8">
+            <div class="glass-card shadow-lg h-100 p-4 overflow-hidden">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <h5 class="mb-0">3) Diagnostic Findings</h5>
+                    @if (_results is not null)
+                    {
+                        <button class="btn btn-success btn-sm rounded-pill px-3 shadow-sm" @onclick="NavigateToChat">
+                            <i class="bi bi-chat-quote me-1"></i> Ask Assistant
+                        </button>
+                    }
+                </div>
+
+                @if (_results is null)
+                {
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 opacity-50 py-5">
+                        <i class="bi bi-clipboard2-pulse fs-1 mb-3"></i>
+                        <p class="text-secondary">Run an analysis to view diagnostic findings here.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="row g-4 overflow-auto" style="max-height: 700px;">
+                        @foreach (var result in _results)
+                        {
+                            <div class="@(_results.Count > 1 ? "col-12 mb-4" : "col-12")">
+                                <div class="bg-white rounded-5 p-4 shadow-sm border position-relative overflow-hidden">
+                                    <div class="position-absolute top-0 end-0 p-3">
+                                        <span class="badge @(result.Key == "CheXNet" ? "bg-primary" : "bg-success") rounded-pill">@result.Key</span>
+                                    </div>
+                                    <h6 class="fw-bold mb-4">@result.Key Model Results</h6>
+                                    
+                                    <div class="row g-4">
+                                        <div class="col-md-7">
+                                            <div class="prediction-list">
+                                                @foreach (var item in result.Value.Probabilities.OrderByDescending(kv => kv.Value).Take(8))
+                                                {
+                                                    var score = item.Value * 100;
+                                                    var color = score > 50 ? "#ef4444" : (score > 25 ? "#f59e0b" : "#3b82f6");
+                                                    <div class="mb-3">
+                                                        <div class="d-flex justify-content-between mb-1">
+                                                            <span class="small fw-bold text-dark">@item.Key</span>
+                                                            <span class="small fw-bold" style="color: @color">@score.ToString("F1")%</span>
+                                                        </div>
+                                                        <div class="progress rounded-pill bg-light" style="height: 6px;">
+                                                            <div class="progress-bar rounded-pill" style="width: @score%; background-color: @color;"></div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <div class="heatmap-container rounded-4 border overflow-hidden bg-light shadow-sm">
+                                                <div class="p-2 bg-white border-bottom small text-center fw-bold">Grad‑CAM Heatmap</div>
+                                                <img src="@result.Value.Heatmap.DataUrl" class="img-fluid" alt="Heatmap" />
+                                                <div class="p-2 small text-center text-muted">Highlighting: @result.Value.Heatmap.ClassName</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .glass-card {
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 2rem;
+    }
+    
+    .model-select-btn {
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: white;
+    }
+    
+    .model-select-btn:hover { border-color: #007bff; transform: translateY(-2px); }
+    
+    .model-select-btn.active {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+        box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
+    }
+    
+    .upload-area {
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: rgba(0, 123, 255, 0.05);
+        border-color: #007bff;
+    }
+    
+    .upload-area:hover { background: rgba(0, 123, 255, 0.1); }
+    
+    .preview-container img { width: 100%; height: 100%; object-fit: contain; }
+</style>
+
+@code {
+    private bool _isBusy;
+    private string? _error;
+    private string _selectedModels = "CheXNet";
+
+    private byte[]? _imageBytes;
+    private string? _imageDataUrl;
+    private string _imageFileName = "xray.jpg";
+    private string _imageContentType = "image/jpeg";
+    private bool _hasImage => _imageBytes is { Length: > 0 };
+
+    private Dictionary<string, CheXNetPredictionResponse>? _results;
+
+
+    private void OnModelSelectionChanged(ChangeEventArgs e)
+    {
+        _selectedModels = e.Value?.ToString() ?? "CheXNet";
+        _results = null; // Clear results when selection changes
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _results = null;
+
+        var file = e.File;
+        if (file.Size > 10 * 1024 * 1024)
+        {
+            _error = "File is too large (max 10MB).";
+            return;
+        }
+
+        await using var stream = file.OpenReadStream(10 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        _imageBytes = ms.ToArray();
+        _imageFileName = file.Name;
+        _imageContentType = file.ContentType;
+        _imageDataUrl = $"data:{_imageContentType};base64,{Convert.ToBase64String(_imageBytes)}";
+    }
+
+    private async Task AnalyzeAsync()
+    {
+        if (!_hasImage || _imageBytes is null) return;
+        _isBusy = true;
+        _error = null;
+
+        try
+        {
+            var response = await Api.PredictAsync(
+                imageBytes: _imageBytes,
+                fileName: _imageFileName,
+                contentType: _imageContentType,
+                models: _selectedModels);
+
+            _results = response;
+            StateService.SetResults(response);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void NavigateToChat() => Navigation.NavigateTo("/chat");
+}
